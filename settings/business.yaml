@@ -13,6 +13,7 @@ nodes:
         business_address: 公司地址
         latitude: 地區緯度
         longitude: 地區經度
+    map_create_mode: merge
     df_action_map:
       deduplicates:
         - 公司代號 
@@ -30,6 +31,7 @@ nodes:
       model_name: ZipModel
       attrs:
         bzip: 郵遞區號
+    map_create_mode: merge
     df_action_map:
       deduplicates:
         - 郵遞區號
@@ -45,6 +47,7 @@ nodes:
       attrs:
         user_name: 客戶姓名
         deviceID: 裝置ID
+    map_create_mode: merge
     df_action_map:
       deduplicates:
         - 裝置ID
@@ -67,6 +70,7 @@ relations:
         business_name: 公司名稱
         business_address: 公司地址
         bzip: 郵遞區號
+    map_create_mode: merge
     start_node_key:
       - 公司 
       - 公司代號 
@@ -84,6 +88,7 @@ relations:
         business_id: 公司代號 
         user_name: 客戶姓名
         deviceID: 裝置ID
+    map_create_mode: merge
     start_node_key:
       - 客戶 
       - 裝置ID 
