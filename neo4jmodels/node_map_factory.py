@@ -1,6 +1,11 @@
 from abc import ABC, abstractmethod
 from py2neo import Graph
-from py2neo.bulk import merge_nodes, merge_relationships
+from py2neo.bulk import (
+    merge_nodes,
+    merge_relationships,
+    create_nodes,
+    create_relationships
+)
 from neo4jmodels.node_data_factory import SQLDataSet
 from neo4jmodels.env import get_env
 
@@ -44,7 +49,7 @@ class MapGenerator(object):
                           formatter_model="",
                           formatter_conf={}, merge_label=[], merge_keys=[],
                           node_label={}, df_action_map={}, mode="and",
-                          model_conditions=[]):
+                          model_conditions=[], map_create_mode="merge"):
         merge_labels = tuple(merge_label + merge_keys)
         df = SQLDataSet(
             **get_env(env),
@@ -60,7 +65,8 @@ class MapGenerator(object):
         return {
             'data': df.dataframe.to_dict(),
             'merge_key': merge_labels,
-            'label': node_label
+            'label': node_label,
+            'map_create_mode': map_create_mode
         }
 
     @staticmethod
@@ -70,7 +76,7 @@ class MapGenerator(object):
                                formatter_model="", formatter_conf={},
                                start_node_key=[], end_node_key=[],
                                df_action_map={}, mode="and",
-                               model_conditions=[]):
+                               model_conditions=[], map_create_mode="merge"):
 
         df = SQLDataSet(
             **get_env(env),
@@ -89,7 +95,8 @@ class MapGenerator(object):
             "data": rel_data,
             "relation_name": relation_name,
             "start_node_key": tuple(start_node_key),
-            "end_node_key": tuple(end_node_key)
+            "end_node_key": tuple(end_node_key),
+            "map_create_mode": map_create_mode
         }
 
 
@@ -98,28 +105,46 @@ class NeoMap(object):
     def __init__(self, neo_conn):
         self.conn = neo_conn
 
-    def add_nodes(self, data, merge_key, label={}):
-        merge_nodes(
-            self.conn.auto(),
-            data,
-            merge_key,
-            labels=label
-        )
+    def add_nodes(self, data, merge_key, label={}, map_create_mode="merge"):
+        if map_create_mode == "merge":
+            merge_nodes(
+                self.conn.auto(),
+                data,
+                merge_key,
+                labels=label
+            )
+        else:
+            create_nodes(
+                self.conn.auto(),
+                data,
+                merge_key,
+                labels=label
+            )
 
     def add_relationships(
         self,
         data,
         relation_name,
         start_node_key={},
-        end_node_key={}
+        end_node_key={},
+        map_create_mode="merge"
     ):
-        merge_relationships(
-            self.conn.auto(),
-            data,
-            relation_name,
-            start_node_key=start_node_key,
-            end_node_key=end_node_key
-        )
+        if map_create_mode == "merge":
+            merge_relationships(
+                self.conn.auto(),
+                data,
+                relation_name,
+                start_node_key=start_node_key,
+                end_node_key=end_node_key
+            )
+        else:
+            create_relationships(
+                self.conn.auto(),
+                data,
+                relation_name,
+                start_node_key=start_node_key,
+                end_node_key=end_node_key
+            )
 
 
 class ConcreteNeoMapbuilder(NeoMapBuilder):
@@ -138,7 +163,13 @@ class ConcreteNeoMapbuilder(NeoMapBuilder):
     def NeoMap(self) -> NeoMap:
         return self._neo_map
 
-    def add_nodes(self, data, merge_key, label={}) -> None:
+    def add_nodes(
+        self,
+        data,
+        merge_key,
+        label={},
+        map_create_mode="merge"
+    ) -> None:
         index_query = f"CREATE INDEX {merge_key[0]} IF NOT EXISTS \
             FOR (i: {merge_key[0]}) ON (i.{merge_key[1]})"
         self.graph.run(index_query)
@@ -147,9 +178,9 @@ class ConcreteNeoMapbuilder(NeoMapBuilder):
         )
 
     def add_relationships(self, data, relation_name, start_node_key,
-                          end_node_key):
+                          end_node_key, map_create_mode="merge"):
         self._neo_map.add_relationships(data, relation_name, start_node_key,
-                                        end_node_key)
+                                        end_node_key, map_create_mode)
 
 
 class NeoMapCreator(object):
